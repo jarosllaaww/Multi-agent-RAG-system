@@ -2,9 +2,9 @@
 .env
 
 # Данные, порождаемые запуском
-data/chroma/
-data/raw/*
-!data/raw/README.md
+iis-boilerplate-main/data/chroma/
+iis-boilerplate-main/data/raw/*
+!iis-boilerplate-main/data/raw/README.md
 *.db
 security_logs.txt
 
@@ -14,3 +14,6 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# PyCharm
+.idea/
