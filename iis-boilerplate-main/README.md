@@ -31,7 +31,13 @@ https://matplotlib.org/stable/api/prev_api_changes/api_changes_3.8.0.html (API C
 https://matplotlib.org/stable/api/prev_api_changes/api_changes_3.9.0.html (API Changes for 3.9.0)
 https://matplotlib.org/stable/api/prev_api_changes/api_changes_3.10.0.html (API Changes for 3.10.0)
 Формат: Веб-страницы (HTML).
-Отметка об извлечении: Текст извлекается с помощью парсинга HTML. Содержит информацию об удаленных методах и заменах. -->
+Отметка об извлечении: Текст извлекается с помощью парсинга HTML. Содержит информацию об удаленных методах и заменах.
+4. README проекта Matplotlib на GitHub — https://github.com/matplotlib/matplotlib/blob/main/README.md.
+Формат: Markdown (текстовый файл).
+Отметка об извлечении: Текст извлекается с помощью простого чтения файла или парсинга Markdown. Содержит краткое описание библиотеки, лицензию и ссылки на официальную документацию.
+5. Руководство по установке Matplotlib (Installation) — https://matplotlib.org/stable/users/installing/index.html.
+Формат: Веб-страница (HTML).
+Отметка об извлечении: Текст извлекается с помощью парсинга HTML. Содержит инструкции по установке библиотеки через pip, conda и другие пакетные менеджеры. -->
 
 ### Целевая аудитория
 
