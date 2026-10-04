@@ -2,9 +2,9 @@
 .env
 
 # Данные, порождаемые запуском
-iis-boilerplate-main/data/chroma/
-iis-boilerplate-main/data/raw/*
-!iis-boilerplate-main/data/raw/README.md
+data/chroma/
+data/raw/*
+!data/raw/README.md
 *.db
 security_logs.txt
 
