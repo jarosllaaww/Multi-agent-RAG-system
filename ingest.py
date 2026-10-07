@@ -38,6 +38,7 @@ ingest.py — сбор исходных данных и наполнение в�
 
 import hashlib
 from pathlib import Path
+import re
 
 import config
 
@@ -63,41 +64,65 @@ READERS = {".txt": read_txt, ".md": read_txt, ".pdf": read_pdf}
 # --- Ваша часть (П2) ---
 
 def clean_text(text: str) -> str:
-    r"""Очистить сырой текст перед нарезкой.
-
-    Что обычно нужно убрать: разрывы слов по переносу строки, повторяющиеся
-    колонтитулы, номера страниц отдельной строкой, цепочки пробелов и пустых строк.
-
-    Подсказка: начните с re.sub(r"-\n", "", text) и r"\s+" -> " ", посмотрите
-    на результат глазами и добавьте правила под свои исходные данные.
-    """
-    raise NotImplementedError("П2: реализуйте очистку текста")
+    """Очистить сырой текст перед нарезкой."""
+    # 1 Склеиваем слова, разорванные переносом
+    text = re.sub(r"-\n", "", text)
+    # 2 Склеиваем слова, разорванные переносом строки без дефиса
+    text = re.sub(r"\n", " ", text)
+    # 3 Сжимаем все цепочки пробелов в один пробел
+    text = re.sub(r"\s+", " ", text)
+    # 4 Убираем пробелы в начале и конце
+    text = text.strip()
+    return text
 
 
 def chunk_text(text: str, size: int = config.CHUNK_SIZE,
                overlap: int = config.CHUNK_OVERLAP) -> list[str]:
-    """Нарезать текст на чанки размером size с перекрытием overlap.
+    """Нарезать текст на чанки размером size с перекрытием overlap."""
+    chunks = []
+    start = 0
+    text_len = len(text)
 
-    Перекрытие нужно, чтобы мысль, попавшая на границу нарезки, не потерялась:
-    её хвост окажется в начале следующего чанка.
+    while start < text_len:
+        end = start + size
+        chunk = text[start:end]
+        chunks.append(chunk)
+        start += size - overlap
 
-    Следите за двумя вещами: шаг сдвига равен size - overlap (не size), и
-    overlap обязан быть меньше size, иначе цикл не сойдётся.
-    """
-    raise NotImplementedError("П2: реализуйте нарезку с перекрытием")
+    return chunks
 
+# Словарь рубрик: ключевые слова для каждой категории
+RUBRICS = {
+    "api": ["matplotlib", "axes", "figure", "plot", "pyplot", "artist", "class", "method", "function", "parameter",
+        "attribute", "module", "object", "return", "argument"],
+    "changelog": [
+        "releas", "version", "chang", "new", "deprecat", "fix", "add", "improv", "updat", "bug"],
+    "migration": ["migrat", "api changes", "remov", "replac", "deprecat", "instead", "renam", "backward",
+        "breaking", "transition"],
+    "examples": ["example", "usage", "how to", "tutorial", "sample", "code", "demo", "illustrat", "snippet", "guide"],
+}
+
+DEFAULT_RUBRIC = "general"
 
 def detect_category(text: str, source: str) -> str:
-    """Определить рубрику чанка.
+    """Определить рубрику чанка."""
+    text_lower = text.lower()
+    source_lower = source.lower()
 
-    Словарь рубрик — ваш проектный выбор, он зависит от домена. Для налогового
-    консультанта это может быть "law" | "faq" | "forms"; для ассистента абитуриента —
-    "admission" | "dormitory" | "schedule".
+    # 1 Сначала проверяем имя файла (оно часто говорит о категории)
+    if "release_notes" in source_lower or "changelog" in source_lower:
+        return "changelog"
+    if "api_changes" in source_lower:
+        return "migration"
+    if "readme" in source_lower or "installation" in source_lower:
+        return "api"
 
-    Достаточно правил по имени файла и ключевым словам — LLM здесь не нужна.
-    Пустых категорий быть не должно: заведите рубрику по умолчанию.
-    """
-    raise NotImplementedError("П2: реализуйте рубрикацию")
+    for category, keywords in RUBRICS.items():
+        for keyword in keywords:
+            if keyword in text_lower:
+                return category
+
+    return DEFAULT_RUBRIC
 
 
 # --- Сборка индекса: готова ---

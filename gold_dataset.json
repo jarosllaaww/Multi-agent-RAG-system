@@ -1,37 +1,72 @@
 [
   {
     "id": 1,
-    "question": "ЗАМЕНИТЕ (П2): вопрос, ответ на который прямо есть в корпусе",
-    "expected_sources": ["имя_файла.pdf"],
+    "question": "How to build a line plot?",
+    "expected_sources": ["api_pyplot_api.txt"],
     "expected": "",
     "type": "direct"
   },
   {
     "id": 2,
-    "question": "ЗАМЕНИТЕ (П2): вопрос, ответ на который лежит в другом файле",
-    "expected_sources": ["другой_файл.pdf"],
+    "question": "What API changes happened in Matplotlib version 3.10?",
+    "expected_sources": ["api_changes_3.10.0.txt"],
     "expected": "",
     "type": "direct"
   },
   {
     "id": 3,
-    "question": "ЗАМЕНИТЕ (П2): вопрос на стыке двух разделов базы знаний",
-    "expected_sources": ["имя_файла.pdf", "другой_файл.pdf"],
+    "question": "How to change the line color on a plot?",
+    "expected_sources": ["api_pyplot_api.txt", "api_axes_api.txt"],
+    "expected": "",
+    "type": "direct"
+  },
+  {
+    "id": 4,
+    "question": "How to add labels to the X and Y axes?",
+    "expected_sources": ["api_axes_api.txt"],
+    "expected": "",
+    "type": "direct"
+  },
+  {
+    "id": 5,
+    "question": "How to save a plot to a file?",
+    "expected_sources": ["api_pyplot_api.txt"],
+    "expected": "",
+    "type": "direct"
+  },
+  {
+    "id": 6,
+    "question": "Which new function replaced the deprecated method in version 3.10 and how to use it?",
+    "expected_sources": ["api_changes_3.10.0.txt", "api_pyplot_api.txt"],
     "expected": "",
     "type": "cross_section"
   },
   {
-    "id": 4,
-    "question": "ЗАМЕНИТЕ (П2): вопрос с неоднозначной формулировкой",
-    "expected_sources": ["имя_файла.pdf"],
+    "id": 7,
+    "question": "I built a plot with plot, but I can't save it. How to do that?",
+    "expected_sources": ["api_pyplot_api.txt", "api_figure_api.txt"],
+    "expected": "",
+    "type": "cross_section"
+  },
+  {
+    "id": 8,
+    "question": "How to customize a plot?",
+    "expected_sources": ["api_axes_api.txt", "api_pyplot_api.txt"],
     "expected": "",
     "type": "ambiguous"
   },
   {
-    "id": 5,
-    "question": "ЗАМЕНИТЕ (П2): вопрос, ответа на который в корпусе НЕТ",
+    "id": 9,
+    "question": "How to make a beautiful plot?",
+    "expected_sources": ["api_pyplot_api.txt", "api_axes_api.txt", "api_figure_api.txt"],
+    "expected": "",
+    "type": "ambiguous"
+  },
+  {
+    "id": 10,
+    "question": "How to install NumPy on Windows?",
     "expected_sources": [],
-    "expected": "В базе знаний нет ответа на этот вопрос",
+    "expected": "No answer in the knowledge base",
     "type": "out_of_scope"
   }
 ]
