@@ -45,15 +45,23 @@ class Orchestrator:
     ROLES: dict[str, dict] = {
         "analyst": {
             "description": "ищет факты в базе знаний и отвечает со ссылками на источники",
-            "temperature": 0.2,   # факты — низкая температура
-            "filters": {},        # {} = искать по всему индексу
+            "temperature": 0.2,
+            "filters": {},
         },
-        # TODO (П3): вторая роль. Например:
-        # "editor": {
-        #     "description": "переписывает ответ аналитика в нужном тоне и формате",
-        #     "temperature": 0.7,
-        #     "filters": {},
-        # },
+        "verifier": {
+            "description": "проверяет, есть ли в найденных фрагментах подтверждение ответа; "
+                          "если подтверждения нет, отказывает вместо ответа; "
+                          "ищет только в документации API и изменениях API",
+            "temperature": 0.1,
+            "filters": {},
+        },
+        "clarifier": {
+            "description": "задает один уточняющий вопрос, если запрос неполный "
+                          "(например, не указана версия Matplotlib или тип графика); "
+                          "не ищет факты и не отвечает, пока условие не выяснено",
+            "temperature": 0.3,
+            "filters": {},
+        },
     }
 
     INITIAL_ROLE = "analyst"
@@ -61,17 +69,16 @@ class Orchestrator:
 
     # --- Граф переходов: из какой роли в какие можно перейти (П3). ---
     TRANSITIONS: dict[str, set[str]] = {
-        "analyst": {"analyst"},
-        # TODO (П3): опишите переходы для своих ролей.
-        # Автомат нужен именно для того, чтобы не любой переход был разрешён:
-        # например, из "editor" нельзя уйти в "editor" — редактировать нечего,
-        # пока аналитик не нашёл факты.
+        "analyst": {"analyst", "verifier", "clarifier"},
+        "verifier": {"analyst", "clarifier"},
+        "clarifier": {"analyst", "verifier"},
     }
 
     # --- Какой интент какой ролью обслуживается (П3). ---
     INTENT_TO_ROLE: dict[str, str] = {
         "question": "analyst",
-        # TODO (П3): например "rewrite": "editor", "summarize": "editor"
+        "verify": "verifier",
+        "clarify": "clarifier",
     }
 
     def __init__(self):
@@ -85,16 +92,21 @@ class Orchestrator:
     # --- Ваша часть (П3) ---
 
     def detect_intent(self, text: str) -> str:
-        """Определить интент реплики. Возвращает ключ из INTENT_TO_ROLE.
+        """Определить интент реплики по правилам (английский)."""
+        low = text.lower().strip()
 
-        Достаточно правил: ключевые слова, длина, наличие вопросительного знака.
-        LLM для маршрутизации не нужна — она недетерминирована и стоит денег,
-        а маршрут должен быть предсказуемым (Л3: FSM как детерминированная маршрутизация).
+        # 1. Проверка: если пользователь просит проверить/перепроверить
+        verify_words = ["verify", "check", "are you sure", "double check"]
+        if any(word in low for word in verify_words):
+            return "verify"
 
-        На нераспознанной фразе верните "question" — пусть система отвечает,
-        а не отказывается.
-        """
-        raise NotImplementedError("П3: реализуйте определение интента")
+        # 2. Уточнение: если запрос неполный (короткий или общий)
+        clarify_words = ["what's new", "how to customize", "tell me", "explain"]
+        if any(word in low for word in clarify_words) and len(low.split()) < 6:
+            return "clarify"
+
+        # 3. По умолчанию — обычный вопрос
+        return "question"
 
     # --- Готовая механика: менять не нужно ---
 
