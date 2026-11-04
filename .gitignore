@@ -6,6 +6,9 @@ data/chroma/
 *.db
 security_logs.txt
 
+# Бандлы для переноса и сдачи — собираются вне проекта, но на случай ошибки
+*.bundle
+
 # Python
 __pycache__/
 *.py[cod]
