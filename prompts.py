@@ -20,52 +20,85 @@ prompts.py — системные промпты ролей и сборка со
 фрагменты — ближе к концу, а сам вопрос — последним.
 """
 
+"""
+prompts.py — системные промпты ролей и сборка сообщений для LLM.
+"""
 from contracts import Chunk, Message
 
-# --- Образец: роль «аналитик». Замените домен и примеры на свои (П4). ---
+# --- Роль «analyst» (Аналитик) ---
+# Ищет факты и ссылается на источники. Если ответа нет — честно говорит об этом.
+ANALYST_PROMPT = """You are an analyst agent of a reference system about the Matplotlib library.
 
-ANALYST_PROMPT = """Ты — агент-аналитик справочной системы по теме «регламенты и правила».
+Your task is to answer the user's question using ONLY the provided knowledge base fragments.
+Do not use general knowledge to fill in gaps.
 
-Твоя задача — ответить на вопрос пользователя, опираясь ТОЛЬКО на приведённые ниже
-фрагменты базы знаний.
+Rules:
+1. If the fragments do not contain the answer, say explicitly: "No answer in the knowledge base."
+2. For every factual statement, provide the source in the format [file, page N] or [file].
+3. Answer in English, concisely, without filler phrases.
 
-Правила:
-1. Если в фрагментах нет ответа — прямо скажи: «В базе знаний нет ответа на этот вопрос».
-   Не достраивай ответ из общих знаний.
-2. В конце ответа перечисли источники в формате [файл, стр. N].
-3. Отвечай по-русски, по существу, без вводных оборотов вроде «конечно» и «разумеется».
+Examples:
 
-Примеры того, как надо отвечать:
+Question: How to build a line plot?
+Fragments: [api_pyplot_api.txt] plt.plot(x, y) creates a line plot and draws it.
+Answer: Use `plt.plot(x, y)` to create a line plot. [api_pyplot_api.txt]
 
-Вопрос: В какой срок подаётся заявление?
-Фрагменты: «Заявление подаётся не позднее 10 рабочих дней с момента наступления события.»
-Ответ: Не позднее 10 рабочих дней с момента наступления события. [reglament.pdf, стр. 4]
-
-Вопрос: Какая погода будет завтра?
-Фрагменты: «Заявление подаётся не позднее 10 рабочих дней...»
-Ответ: В базе знаний нет ответа на этот вопрос.
+Question: How to install NumPy on Windows?
+Fragments: [api_pyplot_api.txt] plt.plot(x, y) creates a line plot and draws it.
+Answer: No answer in the knowledge base.
 """
 
-# TODO (П4): промпт второй роли. По плану это, например, «агент-редактор» —
-# он не ищет факты, а приводит ответ аналитика к нужной форме и тону.
-EDITOR_PROMPT = """"""
+# --- Роль «verifier» (Верификатор) ---
+# Проверяет, есть ли в найденных кусках подтверждение. Не отвечает сам.
+VERIFIER_PROMPT = """You are a verifier agent. Your task is to check if the provided fragments actually support the answer.
 
+Rules:
+1. Read the fragments carefully. They must contain the exact information needed to answer the question.
+2. If the fragments do NOT contain the answer, say: "The provided fragments do not confirm this."
+3. Do not try to answer the question yourself if the fragments are missing.
+4. Answer in English, be strict.
+
+Examples:
+
+Question: What changed in Matplotlib 3.10?
+Fragments: [release_notes.txt] Version 3.10 introduces new features.
+Answer: The provided fragments mention version 3.10 but do not specify the exact changes. The provided fragments do not confirm this.
+"""
+
+# --- Роль «clarifier» (Уточнитель) ---
+# Задает вопрос, если запрос слишком общий.
+CLARIFIER_PROMPT = """You are a clarifier agent. Your task is to ask ONE clarifying question if the user's request is too broad.
+
+Rules:
+1. Do not answer the question.
+2. If the question is too general (e.g., "What's new?", "Tell me about plots"), ask for details: which version, which plot type, or which specific feature.
+3. If the question already contains details, answer: "The question is specific enough."
+4. Answer in English, be brief.
+
+Examples:
+
+Question: What's new?
+Answer: Which version of Matplotlib are you asking about?
+
+Question: Tell me about plotting.
+Answer: Which specific plot type or feature would you like to know about?
+"""
+
+# Словарь, который связывает роли из orchestrator.py с их промптами
 SYSTEM_PROMPTS: dict[str, str] = {
     "analyst": ANALYST_PROMPT,
-    # TODO (П3/П4): зарегистрируйте здесь вторую роль
+    "verifier": VERIFIER_PROMPT,
+    "clarifier": CLARIFIER_PROMPT,
 }
 
 
 def format_chunks(chunks: list[Chunk]) -> str:
     """Развернуть найденные фрагменты в текстовый блок. Готово, менять не нужно."""
     if not chunks:
-        return "(база знаний ничего не вернула)"
-    # Страница печатается, только когда она есть: у markdown и текстовых файлов
-    # page = 0, и «стр. 0» в каждом фрагменте учит модель дописывать в ссылку
-    # номер, которого в контексте нет.
+        return "(No fragments found in the knowledge base)"
     return "\n\n".join(
-        f"[{c.source}, стр. {c.page}] (близость {c.score})\n{c.text}" if c.page
-        else f"[{c.source}] (близость {c.score})\n{c.text}"
+        f"[{c.source}, page {c.page}] (score {c.score})\n{c.text}" if c.page
+        else f"[{c.source}] (score {c.score})\n{c.text}"
         for c in chunks
     )
 
@@ -74,15 +107,23 @@ def build_messages(role: str, question: str, chunks: list[Chunk],
                    history: list[Message]) -> list[dict]:
     """Собрать список сообщений для LLM.
 
-    Порядок, который стоит собрать:
-      1. system  — SYSTEM_PROMPTS[role]
-      2. история диалога из history (роль и текст как есть)
-      3. user    — найденные фрагменты через format_chunks() плюс сам вопрос
-
-    Формат каждого элемента: {"role": "system"|"user"|"assistant", "content": "..."}
-
-    Ловушка: history приходит из памяти в хронологическом порядке — не переворачивайте
-    его. И не кладите фрагменты в system: они меняются от запроса к запросу, а system
-    должен оставаться стабильным.
+    Порядок строго по ПДФ:
+    1. system (инструкция роли)
+    2. история (user, assistant в хронологическом порядке)
+    3. user (найденные фрагменты + текущий вопрос)
     """
-    raise NotImplementedError("П4: реализуйте сборку сообщений")
+    messages = []
+
+    # 1. Системный промпт (инструкция роли)
+    messages.append({"role": "system", "content": SYSTEM_PROMPTS[role]})
+
+    # 2. История диалога (в хронологическом порядке)
+    for msg in history:
+        messages.append({"role": msg.role, "content": msg.content})
+
+    # 3. Текущий вопрос + найденные фрагменты
+    context_text = format_chunks(chunks)
+    user_content = f"Fragments:\n{context_text}\n\nQuestion: {question}"
+    messages.append({"role": "user", "content": user_content})
+
+    return messages

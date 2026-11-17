@@ -96,13 +96,14 @@ class Orchestrator:
         low = text.lower().strip()
 
         # 1. Проверка: если пользователь просит проверить/перепроверить
-        verify_words = ["verify", "check", "are you sure", "double check"]
-        if any(word in low for word in verify_words):
+        verify_phrases = ["are you sure", "double check", "double-check", "verify this", "verify your answer",
+            "verify the answer", "check your answer", "check your answer", "is that correct", "is that right", "really?"]
+        if any(p in low for p in verify_phrases):
             return "verify"
 
         # 2. Уточнение: если запрос неполный (короткий или общий)
-        clarify_words = ["what's new", "how to customize", "tell me", "explain"]
-        if any(word in low for word in clarify_words) and len(low.split()) < 6:
+        clarify_words = ["what's new", "whats new", "tell me", "tell me about", "how to customize", "how to use", "explain"]
+        if any(w in low for w in clarify_words) and len(low.split()) <= 6:
             return "clarify"
 
         # 3. По умолчанию — обычный вопрос

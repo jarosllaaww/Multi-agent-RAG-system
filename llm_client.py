@@ -25,7 +25,7 @@ llm_client.py — доступ к языковой модели за общим 
 нужна для отладки, когда недоступны оба клиента, и ваши реализации не заменяет:
 работа, сданная на LLM_BACKEND=fake, не принимается.
 """
-
+import requests
 import config
 from contracts import LLMClient
 
@@ -68,17 +68,28 @@ class OllamaClient:
         self.host = config.OLLAMA_HOST
 
     def generate(self, messages: list[dict], temperature: float = 0.3) -> str:
-        """POST на {host}/api/chat с телом {"model", "messages", "stream": False}.
+        url = f"{self.host}/api/chat"
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "options": {"temperature": temperature}
+        }
 
-        Ответ — в data["message"]["content"].
-        У reasoning-моделей ответ приходит с блоком <think>...</think> — решите,
-        показывать его пользователю или вырезать, и обоснуйте выбор на защите.
-        """
-        raise NotImplementedError("П4: реализуйте вызов Ollama")
+        try:
+            response = requests.post(url, json=payload, timeout=120)
+            response.raise_for_status()
+            data = response.json()
+
+            content = data.get("message", {}).get("content", "")
+            return content.strip() if content else "Ошибка: модель вернула пустой ответ."
+
+        except requests.exceptions.RequestException as e:
+            return f"Ошибка обращения к Ollama: {str(e)}"
 
     def count_tokens(self, text: str) -> int:
-        """Оценка длины в токенах — та же логика, что и в GigaChatClient."""
-        raise NotImplementedError("П4: реализуйте подсчёт токенов")
+        """Грубая оценка: ~1 токен на 3 символа (по ПДФ)."""
+        return max(1, len(text) // 3)
 
 
 def build_client() -> LLMClient:
