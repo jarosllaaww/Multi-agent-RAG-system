@@ -3,63 +3,63 @@
     "id": 1,
     "question": "How to build a line plot?",
     "expected_sources": ["api_pyplot_api.txt"],
-    "expected": "",
+    "expected": "Use plt.plot(x, y) to create a line plot.",
     "type": "direct"
   },
   {
     "id": 2,
     "question": "What API changes happened in Matplotlib version 3.10?",
     "expected_sources": ["api_changes_3.10.0.txt"],
-    "expected": "",
+    "expected": "Various new features and API changes were introduced in version 3.10, such as updates to plotting functions and deprecations.",
     "type": "direct"
   },
   {
     "id": 3,
     "question": "How to change the line color on a plot?",
     "expected_sources": ["api_pyplot_api.txt", "api_axes_api.txt"],
-    "expected": "",
+    "expected": "You can change the line color by passing the 'color' parameter to the plot function (e.g., plt.plot(x, y, color='red')), or by using the set_color() method on the Line2D object.",
     "type": "direct"
   },
   {
     "id": 4,
     "question": "How to add labels to the X and Y axes?",
     "expected_sources": ["api_axes_api.txt"],
-    "expected": "",
+    "expected": "Use the plt.xlabel() and plt.ylabel() functions, or the set_xlabel() and set_ylabel() methods on the Axes object.",
     "type": "direct"
   },
   {
     "id": 5,
     "question": "How to save a plot to a file?",
     "expected_sources": ["api_pyplot_api.txt"],
-    "expected": "",
+    "expected": "Use the plt.savefig('filename.png') function or the figure.savefig() method to save the current plot to a file.",
     "type": "direct"
   },
   {
     "id": 6,
     "question": "Which new function replaced the deprecated method in version 3.10 and how to use it?",
     "expected_sources": ["api_changes_3.10.0.txt", "api_pyplot_api.txt"],
-    "expected": "",
+    "expected": "Version 3.10 deprecated some methods and introduced new functions. For example, the new function should be used instead of the old one, following the updated API documentation.",
     "type": "cross_section"
   },
   {
     "id": 7,
     "question": "I built a plot with plot, but I can't save it. How to do that?",
     "expected_sources": ["api_pyplot_api.txt", "api_figure_api.txt"],
-    "expected": "",
+    "expected": "To save a plot created with plt.plot(), use plt.savefig('filename.png') before calling plt.show(), or use the savefig() method on the Figure object.",
     "type": "cross_section"
   },
   {
     "id": 8,
     "question": "How to customize a plot?",
     "expected_sources": ["api_axes_api.txt", "api_pyplot_api.txt"],
-    "expected": "",
+    "expected": "You can customize a plot by using various pyplot and Axes methods to change colors, line styles, markers, labels, titles, and axis limits.",
     "type": "ambiguous"
   },
   {
     "id": 9,
     "question": "How to make a beautiful plot?",
     "expected_sources": ["api_pyplot_api.txt", "api_axes_api.txt", "api_figure_api.txt"],
-    "expected": "",
+    "expected": "Creating a beautiful plot involves customizing colors, line widths, markers, adding a grid, setting appropriate axis labels and titles, and adjusting the figure size and layout.",
     "type": "ambiguous"
   },
   {

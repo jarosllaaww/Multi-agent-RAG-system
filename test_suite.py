@@ -35,7 +35,7 @@ import json
 import statistics
 import uuid
 from pathlib import Path
-
+from contracts import Chunk
 from llm_client import build_client
 from orchestrator import Orchestrator
 
@@ -47,21 +47,86 @@ DATASET = Path(__file__).parent / "gold_dataset.json"
 #   answer_relevance — ответ отвечает именно на заданный вопрос
 #   context_precision— найденные фрагменты действительно относятся к вопросу
 # Требуйте JSON явно и покажите пример вывода — иначе разбирать будет нечего.
-JUDGE_PROMPT = """"""
+JUDGE_PROMPT = """Ты — эксперт-судья, оценивающий систему RAG (поиск + генерация ответа).
+
+Тебе будут даны:
+- Вопрос: запрос пользователя.
+- Ответ: сгенерированный системой ответ.
+- Эталон: правильный (ожидаемый) ответ.
+- Тип вопроса: direct, cross_section, ambiguous или out_of_scope.
+- Фрагменты: контекст, который система нашла в базе знаний.
+
+Оцени систему по трем метрикам от 0.0 до 1.0:
+
+1. Faithfulness (Верность источнику, 0.0–1.0): Опирается ли Ответ ТОЛЬКО на предоставленные Фрагменты?
+   - 1.0: Каждое утверждение в ответе подтверждается фрагментами.
+   - 0.0: В ответе есть галлюцинации (выдумки) или он противоречит фрагментам.
+
+2. Answer Relevance (Релевантность ответа, 0.0–1.0): Отвечает ли Ответ прямо на Вопрос?
+   - 1.0: Ответ полностью решает вопрос пользователя.
+   - 0.0: Ответ не по теме или уходит от вопроса.
+
+3. Context Precision (Точность контекста, 0.0–1.0): Относятся ли предоставленные Фрагменты к Вопросу?
+   - 1.0: Все фрагменты высоко релевантны вопросу.
+   - 0.0: Фрагменты совершенно не связаны с вопросом.
+
+ОСОБОЕ ПРАВИЛО ДЛЯ out_of_scope (вне базы знаний):
+Если Тип вопроса — "out_of_scope", то Эталонный ответ: "В базе знаний нет ответа на этот вопрос".
+- Context Precision должна быть 0.0 (отметь это в комментарии).
+- Faithfulness должна быть 1.0, если Ответ корректно отказывается отвечать (не выдумывает), и 0.0, если он галлюцинирует.
+
+Верни ТОЛЬКО валидный JSON-объект ровно с такой структурой, без markdown-разметки вокруг него:
+{
+  "faithfulness": 1.0,
+  "answer_relevance": 1.0,
+  "context_precision": 1.0,
+  "comment": "Краткое объяснение здесь"
+}
+"""
 
 
-def judge(llm, question: str, answer: str, expected: str) -> dict:
-    """Оценить один ответ. Возвращает {"faithfulness": float, "answer_relevance": float,
-    "context_precision": float, "comment": str}.
+def judge(llm, question: str, answer: str, expected: str, case_type: str, chunks: list[Chunk]) -> dict:
+    """Оценить один ответ. Возвращает три метрики и комментарий."""
+    from prompts import format_chunks
 
-    Подсказка: модели любят обрамлять JSON в ```json ... ``` — снимите обрамление
-    перед json.loads(), иначе разбор упадёт на первом же вопросе.
-    """
-    raise NotImplementedError("П6: реализуйте вызов судьи и разбор вердикта")
+    context_text = format_chunks(chunks)
+
+    user_prompt = f"""Вопрос: {question}
+Ответ: {answer}
+Эталон: {expected}
+Тип вопроса: {case_type}
+Фрагменты:
+{context_text}
+"""
+
+    messages = [
+        {"role": "system", "content": JUDGE_PROMPT},
+        {"role": "user", "content": user_prompt}
+    ]
+
+    raw = llm.generate(messages, temperature=0.0)
+
+    raw = raw.strip()
+    if raw.startswith("```json"):
+        raw = raw[7:]
+    if raw.startswith("```"):
+        raw = raw[3:]
+    if raw.endswith("```"):
+        raw = raw[:-3]
+
+    try:
+        return json.loads(raw.strip())
+    except json.JSONDecodeError:
+        return {
+            "faithfulness": 0.0,
+            "answer_relevance": 0.0,
+            "context_precision": 0.0,
+            "comment": f"Ошибка разбора JSON: {raw[:100]}"
+        }
 
 
 def run() -> None:
-    """Прогнать датасет и напечатать отчёт. Готово, менять не нужно."""
+    """Прогнать датасет и напечатать отчёт. """
     cases = json.loads(DATASET.read_text(encoding="utf-8"))
     if len(cases) < 10:
         print(f"ВНИМАНИЕ: в датасете {len(cases)} вопросов, по критериям П6 нужно 10.\n")
@@ -72,12 +137,32 @@ def run() -> None:
         "faithfulness": [], "answer_relevance": [], "context_precision": []
     }
 
+    fail_ids = []
+
     try:
         for case in cases:
-            # Своя сессия на вопрос: иначе память от прошлого вопроса исказит оценку
+            # Своя сессия на вопрос
             session_id = f"test:{uuid.uuid4()}"
             answer = orchestrator.handle(session_id, case["question"])
-            verdict = judge(judge_llm, case["question"], answer, case.get("expected", ""))
+
+            # Достаем чанки, которые ушли в контекст для этого вопроса
+            chunks = orchestrator._context.get(session_id, [])
+
+            # Вызываем судью с новыми параметрами
+            verdict = judge(
+                judge_llm,
+                case["question"],
+                answer,
+                case.get("expected", ""),
+                case.get("type", "direct"),
+                chunks
+            )
+
+            # Если судья вернул нули из-за сбоя разбора
+            if verdict.get("comment", "").startswith("Ошибка разбора"):
+                fail_ids.append(case["id"])
+                print(f"[{case['id']:>2}] СБОЙ РАЗБОРА: {verdict.get('comment')}")
+                continue
 
             for metric in scores:
                 scores[metric].append(float(verdict.get(metric, 0.0)))
@@ -88,7 +173,7 @@ def run() -> None:
                   f"AR={verdict.get('answer_relevance')} "
                   f"CP={verdict.get('context_precision')}")
             print(f"     вопрос: {case['question']}")
-            print(f"     ответ:  {answer[:160]}")
+            print(f"     ответ:  {answer[:160]}...")
             print(f"     судья:  {verdict.get('comment', '')}\n")
     finally:
         orchestrator.close()
@@ -99,6 +184,8 @@ def run() -> None:
             print(f"{metric:<18} {statistics.mean(values):.2f}")
     hallucinations = sum(1 for v in scores["faithfulness"] if v < 0.5)
     print(f"Галлюцинаций: {hallucinations} из {len(cases)}")
+    if fail_ids:
+        print(f"Сбоев разбора: {len(fail_ids)} (id: {fail_ids})")
 
 
 if __name__ == "__main__":
